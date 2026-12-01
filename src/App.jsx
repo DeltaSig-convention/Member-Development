@@ -5,7 +5,7 @@ import {
   ArrowUpRight, ArrowDownRight, Minus, Home, Bell, ChevronLeft, Sun, Moon, TrendingUp, Calendar, Gem, Database, FileText,
   Clock, Info, SlidersHorizontal, Tag,
 } from "lucide-react";
-import { BRAND, PILLARS, DEST, REWARDS, TIERS, BADGES as BADGE_CONFIG } from "./config/program.js";
+import { BRAND, PILLARS, DEST, REWARDS, REWARD_DROPS, REWARD_FULFILLMENT, DROP_EARLY_ACCESS, TIER_PERKS, TIERS, BADGES as BADGE_CONFIG } from "./config/program.js";
 import { buildMemberSummary } from "./lib/engine.js";
 import { SOURCES, getRawMember, getChapterRoster, readUrlState, writeUrlState } from "./lib/loadMember.js";
 import DEMO_CHAPTER, { RARITY_PREVIEW } from "./data/demo-chapter.js";
@@ -39,6 +39,7 @@ export default function App() {
   const [showSources, setShowSources] = useState(initial.sources);
   const [testOpen, setTestOpen] = useState(false);
   const [rankView, setRankView] = useState("chapter");
+  const [pickedReward, setPickedReward] = useState(null); // { id, sent }
   const [tab, setTab] = useState("dashboard");
   const [dark, setDark] = useState(true);
   const [showRewards, setShowRewards] = useState(false);
@@ -124,6 +125,7 @@ export default function App() {
   const navItems = [
     { k: "dashboard", l: "Home", Ic: Home },
     { k: "badges", l: "Badges", Ic: Award },
+    { k: "challenges", l: "Challenges", Ic: Zap },
     { k: "leaderboard", l: "Rank", Ic: Trophy },
     { k: "activity", l: "Activity", Ic: Bell },
   ];
@@ -182,7 +184,7 @@ export default function App() {
   const BottomNav = () => (
     <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: T.card, borderTop: `1px solid ${T.border}`, display: "flex", justifyContent: "space-around", padding: "6px 0 10px", zIndex: 50 }}>
       {navItems.map((n) => (
-        <button key={n.k} onClick={() => go(n.k)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: "none", border: "none", cursor: "pointer", padding: "4px 12px", color: tab === n.k ? BRAND.nileLight : T.textMuted }}>
+        <button key={n.k} onClick={() => go(n.k)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: "none", border: "none", cursor: "pointer", padding: "4px 6px", color: tab === n.k ? BRAND.nileLight : T.textMuted }}>
           <n.Ic size={20} strokeWidth={tab === n.k ? 2.4 : 1.6} /><span style={h({ fontSize: 10 })}>{n.l}</span>
         </button>
       ))}
@@ -209,25 +211,108 @@ export default function App() {
     );
   };
 
+  /* Drop windows: is this reward's drop open today for this member (with Silver+ early access)? */
+  const dropStatus = (r) => {
+    const d = r.drop && REWARD_DROPS.find((x) => x.key === r.drop);
+    if (!d) return { open: true };
+    const y = today.getUTCFullYear();
+    const at = (md) => new Date(`${y}-${md}T12:00:00Z`);
+    const early = m.xp.lifetime >= TIER_BY_KEY[DROP_EARLY_ACCESS.minTier].min ? DROP_EARLY_ACCESS.days : 0;
+    const start = new Date(at(d.open).getTime() - early * 86400000);
+    const open = today >= start && today <= at(d.close);
+    return { open, early: early > 0 && today < at(d.open) && open, label: d.label, when: d.when };
+  };
+
+  /* Redemption preview: what a member sees after tapping a reward. Nothing is saved. */
+  const RewardDetail = () => {
+    const r = REWARDS.find((x) => x.id === pickedReward.id);
+    const gate = r.minTier && TIER_BY_KEY[r.minTier];
+    const tierOk = !gate || m.xp.lifetime >= gate.min;
+    const short = Math.max(0, r.cost - m.xp.currentPoints);
+    const drop = r.drop && REWARD_DROPS.find((d) => d.key === r.drop);
+    const ds = dropStatus(r);
+    const ok = tierOk && short === 0 && ds.open;
+    const after = m.xp.currentPoints - r.cost;
+    const row = (k, v) => <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.borderLight}` }}><span style={bd({ fontSize: 12, color: T.textMuted })}>{k}</span><span style={h({ fontSize: 12, color: T.text, textAlign: "right" })}>{v}</span></div>;
+    if (pickedReward.sent) return (
+      <div style={{ textAlign: "center", padding: "20px 4px" }}>
+        <CheckCircle2 size={40} color={BRAND.nileLight} />
+        <p style={hB({ fontSize: 18, color: T.text, margin: "12px 0 6px" })}>Request sent</p>
+        <p style={bd({ fontSize: 13, color: T.textSec, lineHeight: 1.5, marginBottom: 6 })}>{REWARD_FULFILLMENT.name} ({REWARD_FULFILLMENT.team}) will reach out within {REWARD_FULFILLMENT.days} business days to arrange <strong>{r.name}</strong>.</p>
+        <p style={bd({ fontSize: 11, color: T.textMuted, marginBottom: 18 })}>{r.cost.toLocaleString()} points are held until it's delivered. Demo only — nothing was saved.</p>
+        <button onClick={() => setPickedReward(null)} style={{ ...h({ fontSize: 13 }), padding: "10px 22px", borderRadius: 8, border: "none", background: BRAND.nile, color: "#fff", cursor: "pointer" }}>Back to rewards</button>
+      </div>
+    );
+    return (
+      <div>
+        <button onClick={() => setPickedReward(null)} style={{ display: "flex", alignItems: "center", gap: 6, ...h({ fontSize: 12, color: BRAND.nileLight }), background: "none", border: "none", cursor: "pointer", padding: "0 0 12px" }}><ChevronLeft size={14} /> All rewards</button>
+        <div style={{ width: 52, height: 52, borderRadius: 12, background: `${BRAND.gold}1a`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}><Gift size={24} color={BRAND.gold} /></div>
+        <p style={h({ fontSize: 10, color: BRAND.gold, letterSpacing: "0.06em", marginBottom: 4 })}>{r.cat.toUpperCase()}</p>
+        <p style={hB({ fontSize: 18, color: T.text, marginBottom: 14, lineHeight: 1.3 })}>{r.name}</p>
+        {row("Cost", `${r.cost.toLocaleString()} points`)}
+        {row("Available", r.limit ? `${r.limit} per year` : "No limit")}
+        {drop && row("Released", `${drop.label} (${drop.when})`)}
+        {gate && row("Who can redeem", `${gate.label} tier and up`)}
+        {row("Arranged by", `${REWARD_FULFILLMENT.name}, ${REWARD_FULFILLMENT.team}`)}
+        {ok && row("Points after", after.toLocaleString())}
+        {ds.early && <p style={bd({ fontSize: 11, color: BRAND.gold, marginTop: 8 })}>Early access: you're in before the drop opens to everyone.</p>}
+        <div style={{ marginTop: 16 }}>
+          {ok ? (
+            <button onClick={() => setPickedReward({ id: r.id, sent: true })} style={{ width: "100%", padding: 12, borderRadius: 8, border: "none", cursor: "pointer", background: BRAND.gold, color: BRAND.sphinx, ...h({ fontSize: 14 }) }}>Redeem for {r.cost.toLocaleString()} points</button>
+          ) : (
+            <div style={{ padding: 12, borderRadius: 8, background: T.surface, textAlign: "center" }}>
+              <p style={h({ fontSize: 13, color: T.textSec })}>{!tierOk ? `Unlocks at ${gate.label} (${gate.min.toLocaleString()} lifetime XP)` : !ds.open ? `Opens with the ${ds.label} (${ds.when})` : `${short.toLocaleString()} more points needed`}</p>
+              {tierOk && !ds.open && <p style={bd({ fontSize: 11, color: T.textMuted, marginTop: 4 })}>Silver and above get in {DROP_EARLY_ACCESS.days} days early.</p>}
+              {!tierOk && <p style={bd({ fontSize: 11, color: T.textMuted, marginTop: 4 })}>You're at {m.xp.lifetime.toLocaleString()} lifetime XP. {(gate.min - m.xp.lifetime).toLocaleString()} to go.</p>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const Rewards = () => (
-    <div onClick={() => setShowRewards(false)} style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.5)" }}>
+    <div onClick={() => { setShowRewards(false); setPickedReward(null); }} style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.5)" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 440, maxHeight: "80vh", background: T.card, borderRadius: 16, padding: "24px 20px 28px", overflowY: "auto", margin: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <p style={hB({ fontSize: 18, color: T.text })}>Rewards</p>
-          <button onClick={() => setShowRewards(false)} aria-label="Close" style={{ background: T.surface, border: "none", borderRadius: 8, width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={16} color={T.textSec} /></button>
+          <button onClick={() => { setShowRewards(false); setPickedReward(null); }} aria-label="Close" style={{ background: T.surface, border: "none", borderRadius: 8, width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={16} color={T.textSec} /></button>
         </div>
+        {pickedReward ? RewardDetail() : <>
         <p style={bd({ fontSize: 13, color: T.textSec, marginBottom: 4 })}>You have <strong style={{ color: BRAND.nileLight }}>{m.xp.currentPoints.toLocaleString()} points</strong> to spend.</p>
         <p style={bd({ fontSize: 11, color: T.textMuted, marginBottom: 18 })}>Spending points never lowers your tier — tiers run on lifetime XP. Redemptions open once the rewards catalog is final.</p>
-        {REWARDS.map((r) => {
-          const ok = m.xp.currentPoints >= r.cost;
+        <p style={h({ fontSize: 11, color: T.textMuted, letterSpacing: "0.06em", marginBottom: 8 })}>UNLOCKED BY YOUR TIER · FREE</p>
+        {TIER_PERKS.map((tp) => {
+          const t = TIER_BY_KEY[tp.tier];
+          const have = m.xp.lifetime >= t.min;
           return (
-            <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 14px", background: T.surface, borderRadius: 10, opacity: ok ? 1 : 0.5, marginBottom: 8 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 10, background: `${BRAND.gold}1a`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Gift size={17} color={BRAND.gold} /></div>
-              <div style={{ flex: 1 }}><p style={h({ fontSize: 13, color: T.text })}>{r.name}</p><p style={bd({ fontSize: 11, color: T.textMuted })}>{r.cat}</p></div>
-              <span style={{ ...h({ fontSize: 11 }), padding: "6px 12px", borderRadius: 6, background: ok ? `${BRAND.nile}30` : T.border, color: ok ? BRAND.nileLight : T.textMuted }}>{r.cost} pts</span>
+            <div key={tp.tier} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderRadius: 8, background: have ? `${t.color}14` : "transparent", border: `1px solid ${have ? `${t.color}55` : T.borderLight}`, marginBottom: 6 }}>
+              {have ? <CheckCircle2 size={16} color={t.color} /> : <Lock size={14} color={T.textMuted} />}
+              <div style={{ flex: 1 }}><p style={h({ fontSize: 12, color: have ? T.text : T.textSec })}>{tp.perk}</p><p style={bd({ fontSize: 10, color: T.textMuted })}>{t.label} · {t.min.toLocaleString()} lifetime XP</p></div>
             </div>
           );
         })}
+        {[...new Set(REWARDS.map((r) => r.cat))].map((cat) => (
+          <div key={cat}>
+            <p style={h({ fontSize: 11, color: T.textMuted, letterSpacing: "0.06em", margin: "18px 0 8px" })}>{cat.toUpperCase()}</p>
+            {REWARDS.filter((r) => r.cat === cat).map((r) => {
+              const gate = r.minTier && TIER_BY_KEY[r.minTier];
+              const tierOk = !gate || m.xp.lifetime >= gate.min;
+              const ds = dropStatus(r);
+              const ok = tierOk && ds.open && m.xp.currentPoints >= r.cost;
+              const drop = r.drop && REWARD_DROPS.find((d) => d.key === r.drop);
+              return (
+                <div key={r.id} onClick={() => setPickedReward({ id: r.id, sent: false })} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px", background: T.surface, borderRadius: 10, opacity: ok ? 1 : 0.55, marginBottom: 6, cursor: "pointer" }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 9, background: `${BRAND.gold}1a`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Gift size={15} color={BRAND.gold} /></div>
+                  <div style={{ flex: 1, minWidth: 0 }}><p style={h({ fontSize: 12, color: T.text })}>{r.name}</p><p style={bd({ fontSize: 10, color: T.textMuted })}>{[r.limit && `${r.limit} per year`, drop && `${drop.label} (${drop.when})`, gate && `${gate.label} tier and up`].filter(Boolean).join(" · ") || "Open all year"}</p></div>
+                  <span style={{ ...h({ fontSize: 11 }), padding: "6px 10px", borderRadius: 6, whiteSpace: "nowrap", background: ok ? `${BRAND.nile}30` : T.border, color: ok ? BRAND.nileLight : T.textMuted }}>{!tierOk || !ds.open ? <Lock size={11} style={{ verticalAlign: -1 }} /> : null} {r.cost.toLocaleString()} pts</span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        <p style={bd({ fontSize: 10, color: T.textMuted, marginTop: 14 })}>Draft catalog for review. Nothing here is sold in the store. Limited items release in drops: {REWARD_DROPS.map((d) => d.label.replace(" drop", "")).join(", ")}. Rewards are arranged by {REWARD_FULFILLMENT.team}.</p>
+        </>}
       </div>
     </div>
   );
@@ -439,29 +524,76 @@ export default function App() {
     );
   };
 
-  const PillarOverview = () => (
-    <>
-      <p style={h({ fontSize: 15, color: T.text, marginBottom: 12 })}>Your pillars</p>
-      <div style={{ display: "grid", gridTemplateColumns: desk ? "1fr 1fr" : "1fr", gap: 10 }}>
-        {m.pillars.map((p) => {
-          const P = PILLAR[p.key];
-          const pb = m.badges.filter((b) => b.pillar === p.key).sort((a, b) => a.level - b.level);
-          const pct = pb.reduce((s, b) => s + (b.status === "earned" ? 1 : b.progress), 0) / pb.length;
+  /* Each pillar is a pyramid: Level I is the base, Level II the middle, Level III the capstone.
+     All four capstones = The Full Pyramid. */
+  const PyramidGlyph = ({ badges, color, size = 96 }) => {
+    const w = size, hgt = size * 0.86;
+    const band = (lvl) => badges.find((b) => b.level === lvl);
+    // y bounds of each band (base at bottom), x from the triangle's slope
+    const rows = [[3, 0, 0.34], [2, 0.38, 0.66], [1, 0.7, 1]];
+    const xAt = (yf) => (w / 2) * (1 - yf);
+    return (
+      <svg width={w} height={hgt} viewBox={`0 0 ${w} ${hgt}`} aria-hidden="true">
+        {rows.map(([lvl, y0, y1]) => {
+          const b = band(lvl);
+          const earned = b?.status === "earned";
+          const prog = earned ? 1 : b?.progress || 0;
+          const pts = lvl === 3
+            ? `${w / 2},${y0 * hgt} ${w - xAt(y1)},${y1 * hgt} ${xAt(y1)},${y1 * hgt}`
+            : `${xAt(y0)},${y0 * hgt} ${w - xAt(y0)},${y0 * hgt} ${w - xAt(y1)},${y1 * hgt} ${xAt(y1)},${y1 * hgt}`;
+          const fill = earned ? (lvl === 3 ? BRAND.gold : color) : prog > 0 ? color : "transparent";
           return (
-            <div key={p.key} onClick={() => go("badges")} style={{ ...card, cursor: "pointer", borderLeft: `3px solid ${P.color}`, transition: "transform 0.15s" }} onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-2px)")} onMouseLeave={(e) => (e.currentTarget.style.transform = "")}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 8, background: `${P.color}1f`, display: "flex", alignItems: "center", justifyContent: "center" }}><P.Icon size={17} color={P.color} /></div>
-                <div style={{ flex: 1 }}><p style={h({ fontSize: 14, color: T.text })}>{P.label}</p><p style={bd({ fontSize: 11, color: T.textMuted })}>{p.earnedCount} of {p.total} badges</p></div>
-                <div style={{ display: "flex", gap: 5 }}>{pb.map((b) => <BadgeShape key={b.id} level={b.level} color={P.color} earned={b.status === "earned"} size={20} />)}</div>
-              </div>
-              <Bar pct={pct} color={P.color} height={3} />
-              <p style={bd({ fontSize: 10, color: T.textMuted, marginTop: 6 })}>{p.nextBadgeName ? `Next: ${p.nextBadgeName}` : "Pillar complete"}</p>
-            </div>
+            <polygon key={lvl} points={pts} fill={fill} fillOpacity={earned ? 1 : prog > 0 ? 0.12 + prog * 0.3 : 0}
+              stroke={earned ? (lvl === 3 ? BRAND.gold : color) : `${color}88`} strokeWidth="1.5" strokeDasharray={earned || prog > 0 ? "0" : "3 3"} strokeLinejoin="round" />
           );
         })}
+      </svg>
+    );
+  };
+
+  const PillarOverview = () => {
+    const capstones = m.badges.filter((b) => b.level === 3 && b.status === "earned").length;
+    return (
+      <div style={card}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 4, flexWrap: "wrap" }}>
+          <p style={h({ fontSize: 15, color: T.text })}>Build your pyramid</p>
+          <span style={bd({ fontSize: 11, color: capstones ? BRAND.gold : T.textMuted })}>{capstones} of 4 capstones</span>
+        </div>
+        <p style={bd({ fontSize: 12, color: T.textSec, marginBottom: 16, lineHeight: 1.5 })}>Each pillar is a pyramid: Participate is the base, Contribute the middle, Transform the capstone. Place all four capstones to complete The Full Pyramid.</p>
+        <div style={{ display: "grid", gridTemplateColumns: desk ? "repeat(4, 1fr)" : "1fr 1fr", gap: desk ? 12 : 16 }}>
+          {m.pillars.map((p) => {
+            const P = PILLAR[p.key];
+            const pb = m.badges.filter((b) => b.pillar === p.key);
+            return (
+              <button key={p.key} onClick={() => go("badges")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, textAlign: "center" }}>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><PyramidGlyph badges={pb} color={P.color} size={desk ? 104 : 92} /></div>
+                <p style={h({ fontSize: 12, color: T.text })}>{P.label}</p>
+                <p style={bd({ fontSize: 10, color: T.textMuted, marginTop: 2 })}>{p.earnedCount}/3 · {p.nextBadgeName ? `Next: ${p.nextBadgeName}` : "Capstone placed"}</p>
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </>
-  );
+    );
+  };
+
+  /* One-line pointer from Home to the Challenges tab. */
+  const ChallengeTeaser = () => {
+    const a = m.challenges.anchor;
+    const live = m.challenges.timed.filter((c) => c.active).length;
+    const soon = m.challenges.timed.length - live;
+    if (!a && !m.challenges.timed.length) return null;
+    return (
+      <button onClick={() => go("challenges")} style={{ ...card, width: "100%", textAlign: "left", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, borderLeft: `3px solid ${BRAND.gold}` }}>
+        <div style={{ width: 36, height: 36, borderRadius: 9, background: `${BRAND.gold}1f`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Zap size={17} color={BRAND.gold} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={h({ fontSize: 13, color: T.text })}>{a?.active ? `${a.title} is live` : "Challenges"}</p>
+          <p style={bd({ fontSize: 11, color: T.textSec })}>{[live && `${live} live now`, soon && `${soon} coming up`, a && !a.active && `${a.title} ${fmtDate(a.start)}`].filter(Boolean).join(" · ")}</p>
+        </div>
+        <span style={h({ fontSize: 11, color: BRAND.gold, whiteSpace: "nowrap" })}>See all →</span>
+      </button>
+    );
+  };
 
   const Achievements = () => (
     <>
@@ -481,35 +613,39 @@ export default function App() {
     </>
   );
 
+  /* Home: who you are, what to do next, your pyramid, one featured program. Everything else has its own tab. */
   const Dashboard = () => (
-    <div style={{ maxWidth: desk ? 1120 : 560, margin: "0 auto", padding: desk ? "24px 28px 40px" : "16px 16px 40px" }}>
+    <div style={{ maxWidth: desk ? 1120 : 560, margin: "0 auto", padding: desk ? "24px 28px 40px" : "16px 16px 100px" }}>
       {DataNotes()}
       {StatusBand()}
       {desk ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.65fr) minmax(300px, 1fr)", gap: 24, marginTop: 24, alignItems: "start" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             {UpNext()}
-            <div>{PillarOverview()}</div>
-            <div>{Achievements()}</div>
-            {Stats()}
+            {PillarOverview()}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {Featured()}
-            {Challenges()}
-            {BonusXP()}
+            {ChallengeTeaser()}
           </div>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 16 }}>
-          {Featured()}
+        <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 16 }}>
           {UpNext()}
-          {Challenges()}
           {PillarOverview()}
-          {Stats()}
-          {BonusXP()}
-          {Achievements()}
+          {Featured()}
+          {ChallengeTeaser()}
         </div>
       )}
+    </div>
+  );
+
+  /* Challenges tab: the annual anchor plus every live and upcoming timed challenge. */
+  const ChallengesPage = () => (
+    <div style={{ padding: "20px 20px 100px", maxWidth: desk ? 720 : 560, margin: "0 auto" }}>
+      <p style={hB({ fontSize: 22, color: T.text, marginBottom: 4 })}>Challenges</p>
+      <p style={bd({ fontSize: 13, color: T.textSec, marginBottom: 16 })}>Limited-time ways to earn bonus XP. Actions you log during a challenge's dates count toward it and toward your badges.</p>
+      {Challenges() || <div style={{ ...card, textAlign: "center", padding: 28 }}><Zap size={24} color={T.textMuted} /><p style={bd({ fontSize: 13, color: T.textSec, marginTop: 8 })}>No challenges right now. The next one shows up here three weeks before it starts.</p></div>}
     </div>
   );
 
@@ -604,6 +740,7 @@ export default function App() {
             </div>
           );
         })}
+        <div style={{ marginTop: 8 }}>{Achievements()}</div>
       </div>
     );
   };
@@ -662,7 +799,9 @@ export default function App() {
     return (
       <div style={{ padding: "20px 20px 100px", maxWidth: desk ? 720 : 560, margin: "0 auto" }}>
         <p style={hB({ fontSize: 22, color: T.text, marginBottom: 4 })}>Activity</p>
-        <p style={bd({ fontSize: 13, color: T.textSec, marginBottom: 16 })}>Every XP you've earned, newest first.</p>
+        <p style={bd({ fontSize: 13, color: T.textSec, marginBottom: 16 })}>Your stats, bonus XP and every XP you've earned, newest first.</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 24 }}>{Stats()}{BonusXP()}</div>
+        <p style={h({ fontSize: 15, color: T.text, marginBottom: 4 })}>History</p>
         {m.ledger.length === 0 && <div style={{ ...card, textAlign: "center", padding: 28 }}><Clock size={24} color={T.textMuted} /><p style={bd({ fontSize: 13, color: T.textSec, marginTop: 8 })}>Nothing yet. Your first badge shows up here.</p></div>}
         {m.ledger.map((e, i) => {
           const Ic = iconFor(e);
@@ -670,7 +809,7 @@ export default function App() {
           return (
             <div key={`${e.label}-${i}`} style={{ display: "flex", gap: 12, padding: "14px 0", borderTop: i ? `1px solid ${T.borderLight}` : "none", animation: `slideUp 0.3s ease ${Math.min(i, 8) * 0.04}s both` }}>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: `${c}1f`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ic size={16} color={c} /></div>
-              <div style={{ flex: 1 }}><p style={h({ fontSize: 13, color: T.text })}>{e.label}</p><p style={bd({ fontSize: 11, color: T.textSec })}>{e.kind === "badge" ? `${PILLAR[e.pillar].label} badge` : e.kind === "officer" ? "Officer term" : e.kind === "award" ? "Chapter award" : e.kind === "program" ? "Program attendance (proposal)" : "Foundation giving"} · {e.programYear}{e.capped ? " · annual cap reached" : ""}</p></div>
+              <div style={{ flex: 1 }}><p style={h({ fontSize: 13, color: T.text })}>{e.label}</p><p style={bd({ fontSize: 11, color: T.textSec })}>{e.kind === "badge" ? `${PILLAR[e.pillar].label} badge` : e.kind === "officer" ? "Officer term" : e.kind === "award" ? "Chapter award" : e.kind === "program" ? "Program attendance" : "Foundation giving"} · {e.programYear}{e.capped ? " · annual cap reached" : ""}</p></div>
               <div style={{ textAlign: "right", flexShrink: 0 }}><p style={bB({ fontSize: 12, color: BRAND.nileLight })}>+{e.xpAwarded} XP</p><p style={bd({ fontSize: 10, color: T.textMuted })}>{e.approx ? `${new Date(e.date).getUTCFullYear()}` : ago(e.date, today)}</p></div>
             </div>
           );
@@ -679,7 +818,7 @@ export default function App() {
     );
   };
 
-  const VIEWS = { dashboard: Dashboard, badges: Badges, leaderboard: Leaderboard, activity: Activity };
+  const VIEWS = { dashboard: Dashboard, badges: Badges, challenges: ChallengesPage, leaderboard: Leaderboard, activity: Activity };
   const View = VIEWS[tab] || Dashboard;
 
   return (

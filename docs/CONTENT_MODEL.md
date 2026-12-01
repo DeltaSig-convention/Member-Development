@@ -59,7 +59,7 @@ One Salesforce object holds both featured programs and challenges, so MX staff s
 
 | Field | Type | Notes |
 |---|---|---|
-| Type__c | Picklist | Featured Program, Annual Challenge, Timed Challenge |
+| Type__c | Picklist | Featured Program, Annual Challenge, Timed Challenge, Announcement |
 | Title__c, Description__c, Eyebrow__c | Text | |
 | CTA_Label__c, CTA_URL__c | Text / URL | |
 | Show_Start__c, Show_End__c | Date | When the card appears |
@@ -74,6 +74,18 @@ One Salesforce object holds both featured programs and challenges, so MX staff s
 | Unlocks_Badge__c | Text | Optional: badge the program unlocks |
 
 The Laravel endpoint returns the content items that are live today next to the member record, and the dashboard applies the audience rules. Alternatively, the endpoint applies them and returns only matches. That's Tyler's call. Either way, the dashboard code doesn't change.
+
+### HQ admin page (requirement, Nov 20)
+
+MX staff need a simple admin site to manage what members see, without editing Salesforce records or code:
+
+- **Featured programs:** create, edit, schedule (show start/end), set the audience and priority, and pick the default.
+- **Challenges:** create the annual anchor and timed challenges (window, pillar, actions needed, XP, tiers, audience).
+- **Announcements:** a banner or card for big org-wide updates (registration opens, Convention news, deadlines), scheduled the same way.
+- **Preview:** see the dashboard as a specific member or audience on a chosen date before publishing.
+- **Access:** HQ staff only, signed in with their staff account.
+
+The admin page reads and writes the `Gamification_Content__c` records above (through Laravel), so Salesforce stays the source of truth. Announcements are a fourth `Type__c` value.
 
 **Challenge progress** stays personal. It counts the member's approved actions dated inside the window. When a member crosses a tier, a Flow writes the bonus XP.
 

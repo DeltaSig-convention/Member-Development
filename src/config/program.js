@@ -275,15 +275,65 @@ export const ACHIEVEMENTS = [
   { id: "society_member", name: "Society Member", desc: "Big donor energy", icon: "Gem", color: BRAND.gold },
 ];
 
-/* Rewards catalog is a placeholder until the catalog is designed. */
+/* REWARDS — DRAFT for review with Phil and Courtney (Dec 2026). Not approved.
+
+   Two kinds:
+   1. TIER_PERKS: unlocked automatically by lifetime XP (never spent). Mailed or issued once.
+   2. REWARDS: a catalog members spend current points on.
+
+   Pricing rule of thumb: about 10 points per $1 of cash cost, so every point
+   redeemed costs the Fraternity at most $0.10. Items with no cash cost
+   (recognition, priority access, alumni time) are priced by how much we want
+   them to feel earned. `limit` = how many are available per program year. */
+export const TIER_PERKS = [
+  { tier: "bronze", perk: "Digital badge and your pyramid on the dashboard" },
+  { tier: "silver", perk: "Pyramid lapel pin, mailed + 48-hour early access to every drop" },
+  { tier: "gold", perk: "Member Development honor cord for graduation + certificate" },
+  { tier: "diamond", perk: "Recognition at Convention + engraved keepsake" },
+];
+
+/* Exclusive catalog. Nothing here is sold in the store or open to the public.
+   Exclusivity comes from three levers:
+     limit   — how many exist per program year (first come, first served)
+     drop    — when it's released: Founders' Day (Dec 10), CTW Week (April),
+               Convention (summer), Back to School (August). Unlisted = always open.
+     minTier — only members at this tier or above can redeem it */
+/* Who fulfills redemptions. Launch: everything routes to MX (decision Dec 1, 2026). */
+export const REWARD_FULFILLMENT = { name: "Andrew Thomas", team: "Membership Experience, HQ", days: 5 };
+
+/* open/close are month-day. Silver and above can redeem `earlyDays` before open.
+   Convention and Back to School windows are placeholders until dates are set. */
+export const REWARD_DROPS = [
+  { key: "founders", label: "Founders' Day drop", when: "December 10", open: "12-10", close: "12-31" },
+  { key: "ctw", label: "CTW Week drop", when: "April 11", open: "04-11", close: "04-30" },
+  { key: "convention", label: "Convention drop", when: "July", open: "07-01", close: "08-15" },
+  { key: "fall", label: "Back to School drop", when: "August 1", open: "08-01", close: "09-15" },
+];
+export const DROP_EARLY_ACCESS = { minTier: "silver", days: 2 };
+
 export const REWARDS = [
-  { id: "r1", name: "Delta Sig Sticker Pack", cost: 200, cat: "Merch" },
-  { id: "r3", name: "Custom Phone Case", cost: 400, cat: "Merch" },
-  { id: "r2", name: "Branded Dri-Fit Shirt", cost: 500, cat: "Merch" },
-  { id: "r4", name: "Delta Sig Polo", cost: 600, cat: "Merch" },
-  { id: "r6", name: "LI Priority Registration", cost: 750, cat: "Programs" },
-  { id: "r7", name: "Alumni Networking Access", cost: 800, cat: "Experiences" },
-  { id: "r5", name: "Convention Registration Discount", cost: 1000, cat: "Programs" },
+  // Members-only gear — never sold in the store
+  { id: "pillar-pins", name: "Pyramid pin set (all four pillars)", cost: 600, cat: "Members-only gear", cash: 40 },
+  { id: "founders-drop", name: "Founders' Day numbered item (1 of 100)", cost: 1000, cat: "Members-only gear", cash: 60, limit: 100, drop: "founders" },
+  { id: "capstone-jacket", name: "Capstone jacket with your pillar patches", cost: 2500, cat: "Members-only gear", cash: 150, limit: 40, minTier: "gold" },
+  // Access
+  { id: "conv-vip", name: "Convention VIP: reserved banquet seating + gold lanyard", cost: 1000, cat: "Access", cash: 20, limit: 50, drop: "convention" },
+  { id: "staff-flagship", name: "Join the staff team at a flagship program", cost: 1500, cat: "Access", cash: 0, limit: 6 },
+  // Experiences
+  { id: "gc-dinner", name: "Dinner with Grand Council at Convention", cost: 1500, cat: "Experiences", cash: 75, limit: 12, drop: "convention" },
+  { id: "shadow-day", name: "Shadow an alumnus at his company for a day", cost: 1500, cat: "Experiences", cash: 50, limit: 20 },
+  { id: "company-trek", name: "Company trek to an alumni-led employer, travel covered", cost: 2500, cat: "Experiences", cash: 250, limit: 15, minTier: "silver" },
+  // Career
+  { id: "warm-intro", name: "Personal introduction to an alumnus at your target company", cost: 800, cat: "Career", cash: 0, limit: 40 },
+  { id: "linkedin", name: "LinkedIn Premium Career, 1 year", cost: 2400, cat: "Career", cash: 240, limit: 25 },
+  // Influence
+  { id: "name-challenge", name: "Name and design next year's CTW Week challenge", cost: 1000, cat: "Influence", cash: 0, limit: 3, drop: "ctw" },
+  { id: "design-drop", name: "Seat on the design team for the next members-only drop", cost: 800, cat: "Influence", cash: 0, limit: 5 },
+  // Dues
+  { id: "dues-credit", name: "National dues credit, one semester ($300)", cost: 3000, cat: "Dues", cash: 300, limit: 10, minTier: "gold", drop: "fall" },
+  // Legacy
+  { id: "honor-roll", name: "Your name on the Member Development honor roll at HQ", cost: 1000, cat: "Legacy", cash: 15 },
+  { id: "give-scholarship", name: "Direct a $50 Foundation scholarship gift in your name", cost: 500, cat: "Legacy", cash: 50 },
 ];
 
 /* ════════════════════════════════════════════════════════════════
