@@ -33,7 +33,7 @@ export function getRawMember(key) {
 
 /* Testing options live in the URL so a view can be shared:
    ?member=quincy&staff=1&date=2027-04-12&sources=1 */
-const DEFAULTS = { member: "demo", staff: false, date: "", sources: false };
+const DEFAULTS = { member: "demo", staff: false, date: "", sources: false, admin: false };
 
 export function readUrlState() {
   try {
@@ -44,6 +44,7 @@ export function readUrlState() {
       staff: p.get("staff") === "1",
       date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "",
       sources: p.get("sources") === "1",
+      admin: p.get("admin") === "1",
     };
   } catch {
     return { ...DEFAULTS };
@@ -55,7 +56,7 @@ export function writeUrlState(state) {
     const p = new URLSearchParams(window.location.search);
     state.member === "demo" ? p.delete("member") : p.set("member", state.member);
     p.delete("progxp"); // retired: program attendance XP is now always on
-    for (const k of ["staff", "sources"]) state[k] ? p.set(k, "1") : p.delete(k);
+    for (const k of ["staff", "sources", "admin"]) state[k] ? p.set(k, "1") : p.delete(k);
     state.date ? p.set("date", state.date) : p.delete("date");
     const q = p.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${q ? `?${q}` : ""}`);

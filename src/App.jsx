@@ -5,10 +5,27 @@ import {
   ArrowUpRight, ArrowDownRight, Minus, Home, Bell, ChevronLeft, Sun, Moon, TrendingUp, Calendar, Gem, Database, FileText,
   Clock, Info, SlidersHorizontal, Tag,
 } from "lucide-react";
-import { BRAND, PILLARS, DEST, REWARDS, REWARD_DROPS, REWARD_FULFILLMENT, DROP_EARLY_ACCESS, TIER_PERKS, TIERS, BADGES as BADGE_CONFIG } from "./config/program.js";
+import { BRAND, PILLARS, DEST, REWARDS, FEATURED, CHALLENGES, ANNOUNCEMENTS, REWARD_DROPS, REWARD_FULFILLMENT, DROP_EARLY_ACCESS, TIER_PERKS, TIERS, BADGES as BADGE_CONFIG } from "./config/program.js";
 import { buildMemberSummary } from "./lib/engine.js";
 import { SOURCES, getRawMember, getChapterRoster, readUrlState, writeUrlState } from "./lib/loadMember.js";
 import DEMO_CHAPTER, { RARITY_PREVIEW } from "./data/demo-chapter.js";
+import Admin from "./Admin.jsx";
+
+/* HQ-managed content. The HQ admin page edits it; in this test site edits are
+   kept in this browser (localStorage). In production it comes from Salesforce. */
+const CONTENT_KEY = "dsp-hq-content-v1";
+const SAMPLE_REQUESTS = [
+  { id: "req-sample-1", member: "Jordan Rivera (demo)", chapter: "Delta Delta", reward: "Pyramid pin set (all four pillars)", points: 600, date: "2026-11-30", status: "Completed" },
+  { id: "req-sample-2", member: "Jordan Rivera (demo)", chapter: "Delta Delta", reward: "Personal introduction to an alumnus at your target company", points: 800, date: "2026-12-08", status: "Requested" },
+];
+const defaultContent = () => ({ featured: FEATURED, challenges: CHALLENGES, announcements: ANNOUNCEMENTS, rewards: REWARDS, requests: SAMPLE_REQUESTS });
+const loadContent = () => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(CONTENT_KEY) || "null");
+    if (saved && saved.featured && saved.challenges && saved.rewards) return { ...defaultContent(), ...saved };
+  } catch { /* storage blocked or bad JSON: use defaults */ }
+  return defaultContent();
+};
 
 /* ═══════════════════ THEME ═══════════════════ */
 const ICONS = { Users, Briefcase, Handshake, BookOpen, Star, Shield, Medal, Zap, Award, Trophy, Map: MapIcon, Crown, Heart, Sparkles, Gem };
@@ -40,6 +57,12 @@ export default function App() {
   const [testOpen, setTestOpen] = useState(false);
   const [rankView, setRankView] = useState("chapter");
   const [pickedReward, setPickedReward] = useState(null); // { id, sent }
+  const [admin, setAdmin] = useState(initial.admin);
+  const [content, setContent] = useState(loadContent);
+  useEffect(() => {
+    try { window.localStorage.setItem(CONTENT_KEY, JSON.stringify(content)); } catch { /* ignore */ }
+  }, [content]);
+  const rewards = content.rewards;
   const [tab, setTab] = useState("dashboard");
   const [dark, setDark] = useState(true);
   const [showRewards, setShowRewards] = useState(false);
@@ -55,22 +78,22 @@ export default function App() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  useEffect(() => writeUrlState({ member: memberKey, staff: includeStaff, date: testDate, sources: showSources }), [memberKey, includeStaff, testDate, showSources]);
+  useEffect(() => writeUrlState({ member: memberKey, staff: includeStaff, date: testDate, sources: showSources, admin }), [memberKey, includeStaff, testDate, showSources, admin]);
 
   const m = useMemo(
-    () => buildMemberSummary(getRawMember(memberKey), { includeStaff, ...(testDate ? { today: testDate } : {}) }),
-    [memberKey, includeStaff, testDate],
+    () => buildMemberSummary(getRawMember(memberKey), { includeStaff, content, ...(testDate ? { today: testDate } : {}) }),
+    [memberKey, includeStaff, testDate, content],
   );
   // Real chapter roster (Beta Mu today) — every brother run through the same rules.
   const chapter = useMemo(() => {
     const raws = getChapterRoster(getRawMember(memberKey).contact.chapterId);
     if (!raws) return null;
-    const opts = testDate ? { today: testDate } : {};
+    const opts = { content, ...(testDate ? { today: testDate } : {}) };
     const list = raws.map((r) => buildMemberSummary(r, opts));
     const rarity = {};
     for (const b of BADGE_CONFIG) rarity[b.id] = Math.round((100 * list.filter((x) => x.badges.find((y) => y.id === b.id)?.status === "earned").length) / list.length);
     return { list, rarity, name: raws[0].contact.chapterName };
-  }, [memberKey, testDate]);
+  }, [memberKey, testDate, content]);
   const [celebration, setCelebration] = useState(m.celebrate);
   useEffect(() => setCelebration(m.celebrate), [m.celebrate]);
 
@@ -164,6 +187,7 @@ export default function App() {
       <p style={bd({ fontSize: 10, color: T.textMuted, marginTop: -5 })}>Pretend today is… (see how content rotates)</p>
       {isReal && check("Count staff attendance", includeStaff, setIncludeStaff)}
       {check("Show content sources", showSources, setShowSources)}
+      <button onClick={() => { setAdmin(true); window.scrollTo(0, 0); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 10px", borderRadius: 6, border: `1px solid ${BRAND.gold}66`, background: `${BRAND.gold}14`, color: BRAND.gold, cursor: "pointer", ...h({ fontSize: 12 }) }}><UserCog size={13} /> Open HQ admin</button>
     </div>
   );
 
@@ -225,7 +249,8 @@ export default function App() {
 
   /* Redemption preview: what a member sees after tapping a reward. Nothing is saved. */
   const RewardDetail = () => {
-    const r = REWARDS.find((x) => x.id === pickedReward.id);
+    const r = rewards.find((x) => x.id === pickedReward.id);
+    if (!r) return null;
     const gate = r.minTier && TIER_BY_KEY[r.minTier];
     const tierOk = !gate || m.xp.lifetime >= gate.min;
     const short = Math.max(0, r.cost - m.xp.currentPoints);
@@ -239,7 +264,7 @@ export default function App() {
         <CheckCircle2 size={40} color={BRAND.nileLight} />
         <p style={hB({ fontSize: 18, color: T.text, margin: "12px 0 6px" })}>Request sent</p>
         <p style={bd({ fontSize: 13, color: T.textSec, lineHeight: 1.5, marginBottom: 6 })}>{REWARD_FULFILLMENT.name} ({REWARD_FULFILLMENT.team}) will reach out within {REWARD_FULFILLMENT.days} business days to arrange <strong>{r.name}</strong>.</p>
-        <p style={bd({ fontSize: 11, color: T.textMuted, marginBottom: 18 })}>{r.cost.toLocaleString()} points are held until it's delivered. Demo only — nothing was saved.</p>
+        <p style={bd({ fontSize: 11, color: T.textMuted, marginBottom: 18 })}>{r.cost.toLocaleString()} points are held until it's delivered. Demo only: it now shows on the HQ admin page's request queue.</p>
         <button onClick={() => setPickedReward(null)} style={{ ...h({ fontSize: 13 }), padding: "10px 22px", borderRadius: 8, border: "none", background: BRAND.nile, color: "#fff", cursor: "pointer" }}>Back to rewards</button>
       </div>
     );
@@ -258,7 +283,10 @@ export default function App() {
         {ds.early && <p style={bd({ fontSize: 11, color: BRAND.gold, marginTop: 8 })}>Early access: you're in before the drop opens to everyone.</p>}
         <div style={{ marginTop: 16 }}>
           {ok ? (
-            <button onClick={() => setPickedReward({ id: r.id, sent: true })} style={{ width: "100%", padding: 12, borderRadius: 8, border: "none", cursor: "pointer", background: BRAND.gold, color: BRAND.sphinx, ...h({ fontSize: 14 }) }}>Redeem for {r.cost.toLocaleString()} points</button>
+            <button onClick={() => {
+              setPickedReward({ id: r.id, sent: true });
+              setContent((c) => ({ ...c, requests: [...c.requests, { id: `req-${Date.now()}`, member: `${m.member.firstName} ${m.member.lastName}`, chapter: m.member.chapter, reward: r.name, points: r.cost, date: m.today, status: "Requested" }] }));
+            }} style={{ width: "100%", padding: 12, borderRadius: 8, border: "none", cursor: "pointer", background: BRAND.gold, color: BRAND.sphinx, ...h({ fontSize: 14 }) }}>Redeem for {r.cost.toLocaleString()} points</button>
           ) : (
             <div style={{ padding: 12, borderRadius: 8, background: T.surface, textAlign: "center" }}>
               <p style={h({ fontSize: 13, color: T.textSec })}>{!tierOk ? `Unlocks at ${gate.label} (${gate.min.toLocaleString()} lifetime XP)` : !ds.open ? `Opens with the ${ds.label} (${ds.when})` : `${short.toLocaleString()} more points needed`}</p>
@@ -292,10 +320,10 @@ export default function App() {
             </div>
           );
         })}
-        {[...new Set(REWARDS.map((r) => r.cat))].map((cat) => (
+        {[...new Set(rewards.map((r) => r.cat))].map((cat) => (
           <div key={cat}>
             <p style={h({ fontSize: 11, color: T.textMuted, letterSpacing: "0.06em", margin: "18px 0 8px" })}>{cat.toUpperCase()}</p>
-            {REWARDS.filter((r) => r.cat === cat).map((r) => {
+            {rewards.filter((r) => r.cat === cat).map((r) => {
               const gate = r.minTier && TIER_BY_KEY[r.minTier];
               const tierOk = !gate || m.xp.lifetime >= gate.min;
               const ds = dropStatus(r);
@@ -614,9 +642,29 @@ export default function App() {
   );
 
   /* Home: who you are, what to do next, your pyramid, one featured program. Everything else has its own tab. */
+  /* HQ announcements (scheduled on the admin page). */
+  const Announcements = () => !m.announcements?.length ? null : (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+      {m.announcements.map((a) => (
+        <div key={a.id} style={{ ...card, padding: "12px 16px", borderLeft: `3px solid ${BRAND.gold}`, display: "flex", alignItems: "center", gap: 12, flexWrap: desk ? "nowrap" : "wrap" }}>
+          <Bell size={16} color={BRAND.gold} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={h({ fontSize: 13, color: T.text })}>{a.title}</p>
+            {a.body && <p style={bd({ fontSize: 12, color: T.textSec, marginTop: 2 })}>{a.body}</p>}
+          </div>
+          <Src kind={a.kind} />
+          {a.url === "#rewards"
+            ? <button onClick={() => setShowRewards(true)} style={{ ...h({ fontSize: 12, color: BRAND.gold }), background: "none", border: "none", cursor: "pointer", whiteSpace: "nowrap" }}>{a.cta} →</button>
+            : a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ ...h({ fontSize: 12, color: BRAND.gold }), textDecoration: "none", whiteSpace: "nowrap" }}>{a.cta} →</a>}
+        </div>
+      ))}
+    </div>
+  );
+
   const Dashboard = () => (
     <div style={{ maxWidth: desk ? 1120 : 560, margin: "0 auto", padding: desk ? "24px 28px 40px" : "16px 16px 100px" }}>
       {DataNotes()}
+      {Announcements()}
       {StatusBand()}
       {desk ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.65fr) minmax(300px, 1fr)", gap: 24, marginTop: 24, alignItems: "start" }}>
@@ -820,6 +868,15 @@ export default function App() {
 
   const VIEWS = { dashboard: Dashboard, badges: Badges, challenges: ChallengesPage, leaderboard: Leaderboard, activity: Activity };
   const View = VIEWS[tab] || Dashboard;
+
+  if (admin) return (
+    <Admin
+      content={content} setContent={setContent} resetContent={() => setContent(defaultContent())}
+      T={T} dark={dark} today={m.today}
+      onExit={() => setAdmin(false)}
+      onPreview={(key, date) => { setMemberKey(key); setTestDate(date); setTab("dashboard"); setAdmin(false); window.scrollTo(0, 0); }}
+    />
+  );
 
   return (
     <div style={{ minHeight: "100vh", background: T.bg, color: T.text }}>

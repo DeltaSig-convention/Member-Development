@@ -13,7 +13,7 @@
 import {
   TIERS, BADGES, PILLARS, PROGRAMS, CONVENTION_EVENT_TYPE, OFFICER_XP, OFFICER_ROLE_TYPE,
   CHAPTER_AWARD_XP, GIVING_XP, OFFICER_MIN_MONTHS, ACHIEVEMENTS, CHALLENGES, ANNUAL_XP_CAP,
-  PROGRAM_YEAR_START_MONTH, POINTS_PER_XP, DEST, FEATURED, PROGRAM_ATTENDANCE_XP,
+  PROGRAM_YEAR_START_MONTH, POINTS_PER_XP, DEST, FEATURED, ANNOUNCEMENTS, PROGRAM_ATTENDANCE_XP,
 } from "../config/program.js";
 
 const DAY = 86400000;
@@ -214,7 +214,22 @@ export function matchesAudience(aud = {}, ctx, lifetimeXP = 0) {
 const kindOf = (aud = {}) => (Object.keys(aud).some((k) => k !== "status") || (aud.status && aud.status !== "all") ? "targeted" : "org");
 const between = (d, a, b) => d >= toDate(a) && d <= toDate(b);
 
+/* HQ-managed content. opts.content (from the HQ admin page) overrides the config defaults. */
+const contentOf = (ctx) => ({
+  featured: ctx.opts.content?.featured || FEATURED,
+  challenges: ctx.opts.content?.challenges || CHALLENGES,
+  announcements: ctx.opts.content?.announcements || ANNOUNCEMENTS,
+});
+
+/* Minimal context for audience checks (used by the HQ admin page to count reach). */
+export function audienceContext(raw, opts = {}) {
+  return { raw, opts, today: toDate(opts.today || new Date().toISOString()), regs: countedRegistrations(raw, opts) };
+}
+export const contentKind = (aud) => kindOf(aud);
+export const isLiveOn = (day, start, end) => between(toDate(day), start, end);
+
 function pickFeatured(ctx, lifetimeXP) {
+  const FEATURED = contentOf(ctx).featured;
   const live = FEATURED.filter((f) => between(ctx.today, f.show[0], f.show[1]) && matchesAudience(f.audience, ctx, lifetimeXP)).sort((a, b) => a.priority - b.priority);
   const f = live[0] || FEATURED.find((x) => x.fallback);
   return f ? { ...f, kind: kindOf(f.audience), considered: live.map((x) => x.id) } : null;
@@ -224,9 +239,10 @@ function pickFeatured(ctx, lifetimeXP) {
 function challengeProgress(ctx, badges, lifetimeXP) {
   const dated = badges.flatMap((b) => b.actions.filter((a) => a.done && a.date).map((a) => ({ pillar: b.pillar, date: a.date })));
   const inWindow = (c, x) => between(x.date, c.start, c.end);
+  const CHALLENGES = contentOf(ctx).challenges;
   const a = CHALLENGES.anchor;
   let anchor = null;
-  if (between(ctx.today, a.showFrom, a.end) && matchesAudience(a.audience, ctx, lifetimeXP)) {
+  if (a && between(ctx.today, a.showFrom, a.end) && matchesAudience(a.audience, ctx, lifetimeXP)) {
     const pillarsHit = new Set(dated.filter((x) => inWindow(a, x)).map((x) => x.pillar)).size;
     anchor = { ...a, kind: kindOf(a.audience), done: pillarsHit, tiers: a.tiers.map((t) => ({ ...t, hit: pillarsHit >= t.need })), upcoming: ctx.today < toDate(a.start), active: between(ctx.today, a.start, a.end) };
   }
@@ -238,6 +254,14 @@ function challengeProgress(ctx, badges, lifetimeXP) {
       return { ...c, kind: kindOf(c.audience), done: Math.min(done, c.need), complete: done >= c.need, active: ctx.today >= toDate(c.start) };
     });
   return { anchor, timed };
+}
+
+/* ── Announcements ── */
+function pickAnnouncements(ctx, lifetimeXP) {
+  return contentOf(ctx).announcements
+    .filter((x) => between(ctx.today, x.show[0], x.show[1]) && matchesAudience(x.audience, ctx, lifetimeXP))
+    .sort((a, b) => (a.priority || 9) - (b.priority || 9))
+    .map((x) => ({ ...x, kind: kindOf(x.audience) }));
 }
 
 /* ── Program attendance XP ── */
@@ -368,6 +392,7 @@ export function buildMemberSummary(raw, opts = {}) {
     upNext: upNext(badges, ctx, givingEntries),
     challenges: challengeProgress(ctx, badges, lifetimeXP),
     featured: pickFeatured(ctx, lifetimeXP),
+    announcements: pickAnnouncements(ctx, lifetimeXP),
     today: iso(today),
     stats: {
       bestMonth: best ? { label: new Date(`${best[0]}-15T12:00:00Z`).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }), xp: best[1] } : null,

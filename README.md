@@ -56,6 +56,19 @@ Every option is saved in the address, so you can share an exact view. For exampl
 
 See `docs/CONTENT_MODEL.md` for what updates itself and what HQ schedules.
 
+### HQ admin page (mockup)
+
+Click **Open HQ admin** in the Testing panel, or add `?admin=1` to the address. Staff can:
+
+- See everything scheduled on a 12-month timeline, plus what's live today.
+- Create, edit, duplicate and delete featured programs, timed challenges and announcements, with a live preview and a count of how many Beta Mu members each one reaches.
+- Edit the annual CTW Week challenge and its tiers.
+- Manage the rewards catalog and see the maximum yearly cost.
+- Work the reward request queue (approve, mark delivered, cancel). Redeeming a reward on the member dashboard adds a request here.
+- Preview the dashboard as any member on any date.
+
+Edits show up on the member dashboard immediately. In this test site they're saved in your browser only (Reset demo content restores the defaults). In production each item is a Salesforce record.
+
 ## What's real and what's sample data
 
 | Real (from Salesforce) | Sample until built |

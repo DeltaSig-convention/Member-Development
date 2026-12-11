@@ -401,6 +401,23 @@ export const FEATURED = [
   },
 ];
 
+/* Announcements: big org-wide updates shown as a banner at the top of Home.
+   Same schedule and audience rules as featured programs. Managed on the HQ admin page. */
+export const ANNOUNCEMENTS = [
+  {
+    id: "founders-day-drop", priority: 1, show: ["2026-12-01", "2026-12-31"], audience: { status: "all" },
+    title: "The Founders' Day drop opens December 10",
+    body: "Members-only rewards, including the numbered Founders' Day item. Silver members get in two days early.",
+    cta: "See rewards", url: "#rewards",
+  },
+  {
+    id: "convention-registration", priority: 1, show: ["2027-01-25", "2027-03-31"], audience: { status: "all" },
+    title: "Convention 2027 registration is open",
+    body: "Register for the 66th National Convention. Attending earns 150 XP and unlocks Community Leader.",
+    cta: "Register", url: "https://convention.deltasig.org",
+  },
+];
+
 /* Challenges. The anchor runs every April; timed challenges run a few weeks
    each. In production these are Salesforce Event records of type
    "Timed Challenge" (December build). Progress counts actions dated inside
