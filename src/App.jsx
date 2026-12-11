@@ -121,7 +121,7 @@ export default function App() {
     if (a.done) return <span style={bd({ fontSize: 10, color: BRAND.nileLight })}>{a.via === "salesforce" ? "From Salesforce" : a.via === "auto+self" ? "Salesforce + self-report" : "Self-reported"}</span>;
     if (a.pending) return <span style={bd({ fontSize: 10, color: BRAND.gold })}>Pending approval</span>;
     if (a.flag) return <span style={bd({ fontSize: 10, color: T.textMuted })}>{a.flag}</span>;
-    return <span style={bd({ fontSize: 10, color: T.textMuted })}>{a.source === "auto" ? "Tracked automatically" : "Self-report form · coming soon"}</span>;
+    return <span style={bd({ fontSize: 10, color: T.textMuted })}>{a.source === "auto" ? "Tracked automatically" : (DEST[a.dest]?.platform || "MyDeltaSig form")}</span>;
   }, [T]);
   const BadgeShape = useMemo(() => ({ level, color, earned: e, size = 40 }) => {
     const base = { width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: e ? color : `${color}14`, border: e ? "none" : `2px dashed ${color}55` };

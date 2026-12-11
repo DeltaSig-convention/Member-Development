@@ -61,6 +61,10 @@ export const CONVENTION_EVENT_TYPE = "Convention";
 /* Every URL verified Nov 20, 2026. Members reach this dashboard from a tile
    inside MyDeltaSig (SSO), so MyDeltaSig links open in the same session. */
 export const DEST = {
+  // Where members log self-reported work (decided Dec 11: Learn → Plaid, Connect → Graduway, Do → MyDeltaSig)
+  forms: { label: "Log in MyDeltaSig", url: "https://my.deltasig.org", platform: "MyDeltaSig form" },
+  plaid: { label: "Open The Lamp", url: "https://my.deltasig.org", platform: "Plaid follow-through module" },
+  graduway: { label: "Log in Graduway", url: null, platform: "Graduway · launching soon" },
   mds: { label: "Open MyDeltaSig", url: "https://my.deltasig.org" },
   lms: { label: "Open The Lamp", url: "https://my.deltasig.org" }, // The Lamp learning platform lives inside MyDeltaSig
   programs: { label: "See programs", url: "https://deltasig.org/programs" },
@@ -94,18 +98,18 @@ export const BADGES = [
     id: "rel-1", pillar: "relationships", level: 1, name: "Connector", xp: 100, need: 2, dest: "vpmx",
     actions: [
       { id: "chapter_retreat", text: "Participate in a chapter retreat", source: "auto", rule: attended(PROGRAMS.chapterRetreat), dest: "programs" },
-      { id: "big_brother_pairing", text: "Form a Big Brother/mentorship pairing and meet at least 3 times", source: "self", dest: "vpmx", flag: "Pending risk review with Aubrey" },
-      { id: "one_on_one", text: "Have a structured 1-on-1 conversation with a brother you don't know well", source: "self", dest: "vpmx" },
-      { id: "new_people_event", text: "Attend an event where you don't know most people", source: "self", dest: "programs" },
+      { id: "big_brother_pairing", text: "Form a Big Brother/mentorship pairing and meet at least 3 times", source: "self", dest: "graduway", flag: "Pending risk review with Aubrey" },
+      { id: "one_on_one", text: "Have a structured 1-on-1 conversation with a brother you don't know well", source: "self", dest: "forms" },
+      { id: "new_people_event", text: "Attend an event where you don't know most people", source: "self", dest: "forms" },
     ],
   },
   {
     id: "rel-2", pillar: "relationships", level: 2, name: "Bridge-Builder", xp: 250, need: 3, dest: "mds",
     actions: [
-      { id: "big_brother_semester", text: "Serve as a Big Brother or mentor for a full semester", source: "self", dest: "vpmx", flag: "Pending risk review with Aubrey" },
-      { id: "lead_brotherhood_event", text: "Lead or facilitate a brotherhood event", source: "self", dest: "vpmx" },
-      { id: "facilitate_peer_cc", text: "Facilitate a peer-led Courage & Culture workshop", source: "self", dest: "cc" },
-      { id: "alumni_relationship", text: "Build a relationship with a DSP alumnus through 2+ conversations", source: "self", dest: "programs" },
+      { id: "big_brother_semester", text: "Serve as a Big Brother or mentor for a full semester", source: "self", dest: "graduway", flag: "Pending risk review with Aubrey" },
+      { id: "lead_brotherhood_event", text: "Lead or facilitate a brotherhood event", source: "self", dest: "forms" },
+      { id: "facilitate_peer_cc", text: "Facilitate a peer-led Courage & Culture workshop", source: "self", dest: "forms" },
+      { id: "alumni_relationship", text: "Build a relationship with a DSP alumnus through 2+ conversations", source: "self", dest: "graduway" },
       { id: "relationship_role", text: "Hold a chapter role that manages relationships — President, VPMX, VP of Recruitment or Brotherhood Chairman", source: "auto",
         rule: roleIn(["President", "Vice President of Member Experience", "Vice President of Recruitment", "Brotherhood Chairman"]), dest: "mds" },
     ],
@@ -120,9 +124,9 @@ export const BADGES = [
       ],
     },
     actions: [
-      { id: "convention_followup", text: "Maintain a connection from your experience — 3+ follow-up conversations", source: "self", dest: "mds" },
-      { id: "organize_retreat_hq", text: "Organize a chapter retreat in partnership with the national office", source: "self", dest: "vpmx" },
-      { id: "mentor_transition", text: "Mentor a younger member through a significant transition", source: "self", dest: "vpmx" },
+      { id: "convention_followup", text: "Maintain a connection from your experience — 3+ follow-up conversations", source: "self", dest: "graduway" },
+      { id: "organize_retreat_hq", text: "Organize a chapter retreat in partnership with the national office", source: "self", dest: "forms" },
+      { id: "mentor_transition", text: "Mentor a younger member through a significant transition", source: "self", dest: "graduway" },
     ],
   },
 
@@ -130,19 +134,19 @@ export const BADGES = [
   {
     id: "career-1", pillar: "career", level: 1, name: "Career Explorer", xp: 100, need: 2, dest: "mds",
     actions: [
-      { id: "resume_review", text: "Complete a résumé review with a career counselor or peer", source: "self", dest: "mds" },
-      { id: "informational_interview", text: "Conduct an informational interview — a conversation with a professional about their career path", source: "self", dest: "mds" },
+      { id: "resume_review", text: "Complete a résumé review with a career counselor or peer", source: "self", dest: "forms" },
+      { id: "informational_interview", text: "Conduct an informational interview — a conversation with a professional about their career path", source: "self", dest: "forms" },
       { id: "career_workshop", text: "Attend a DSP or campus career workshop", source: "auto", rule: attended(PROGRAMS.careerProgramming), selfAlso: true, dest: "careers" },
-      { id: "strengths_assessment", text: "Complete a career interest or strengths assessment", source: "self", dest: "lms" },
+      { id: "strengths_assessment", text: "Complete a career interest or strengths assessment", source: "self", dest: "forms" },
     ],
   },
   {
     id: "career-2", pillar: "career", level: 2, name: "Career Builder", xp: 250, need: 3, dest: "mds",
     actions: [
-      { id: "mock_interview", text: "Complete a mock interview (practice job interview with feedback) or coaching session", source: "self", dest: "careers" },
-      { id: "dev_plan", text: "Build a professional development plan with concrete next steps", source: "self", dest: "mds" },
-      { id: "alumni_mentor", text: "Connect with a DSP alumni mentor for a career conversation", source: "self", dest: "careers" },
-      { id: "internship", text: "Complete an internship", source: "self", dest: "mds" },
+      { id: "mock_interview", text: "Complete a mock interview (practice job interview with feedback) or coaching session", source: "self", dest: "forms" },
+      { id: "dev_plan", text: "Build a professional development plan with concrete next steps", source: "self", dest: "forms" },
+      { id: "alumni_mentor", text: "Connect with a DSP alumni mentor for a career conversation", source: "self", dest: "graduway" },
+      { id: "internship", text: "Complete an internship", source: "self", dest: "forms" },
     ],
   },
   {
@@ -155,10 +159,10 @@ export const BADGES = [
       ],
     },
     actions: [
-      { id: "resume_update", text: "Update your résumé with what you learned", source: "self", dest: "mds" },
-      { id: "post_program_interview", text: "Conduct a post-program informational interview", source: "self", dest: "mds" },
-      { id: "career_reflection", text: "Submit a reflection on your experience", source: "self", dest: "mds" },
-      { id: "present_career_insight", text: "Present a career insight or skill to your chapter", source: "self", dest: "vpmx" },
+      { id: "resume_update", text: "Update your résumé with what you learned", source: "self", dest: "plaid" },
+      { id: "post_program_interview", text: "Conduct a post-program informational interview", source: "self", dest: "plaid" },
+      { id: "career_reflection", text: "Submit a reflection on your experience", source: "self", dest: "plaid" },
+      { id: "present_career_insight", text: "Present a career insight or skill to your chapter", source: "self", dest: "plaid" },
     ],
   },
 
@@ -167,18 +171,18 @@ export const BADGES = [
     id: "service-1", pillar: "service", level: 1, name: "Service Advocate", xp: 100, need: 2, dest: "dos",
     actions: [
       { id: "day_of_service", text: "Participate in Day of Service", source: "auto", rule: attended(PROGRAMS.dayOfService), dest: "dos" },
-      { id: "chapter_service", text: "Complete a community service activity with or through your chapter", source: "self", dest: "vpmx" },
-      { id: "advocacy", text: "Participate in an advocacy effort", source: "self", dest: "vpmx" },
-      { id: "chapter_fundraising", text: "Participate in or organize a chapter fundraising effort", source: "self", dest: "vpmx" },
+      { id: "chapter_service", text: "Complete a community service activity with or through your chapter", source: "self", dest: "forms" },
+      { id: "advocacy", text: "Participate in an advocacy effort", source: "self", dest: "forms" },
+      { id: "chapter_fundraising", text: "Participate in or organize a chapter fundraising effort", source: "self", dest: "forms" },
     ],
   },
   {
     id: "service-2", pillar: "service", level: 2, name: "Service Changemaker", xp: 250, need: 3, dest: "mds",
     actions: [
-      { id: "lead_service_project", text: "Lead or organize a service project from planning through execution", source: "self", dest: "vpmx" },
-      { id: "sustained_service", text: "Sustain a service commitment with one organization — 4+ visits over 2+ months", source: "self", dest: "mds" },
-      { id: "recruit_volunteers", text: "Recruit and lead a team of 5+ volunteers for a service event", source: "self", dest: "vpmx" },
-      { id: "service_hours_15", text: "Log 15+ service hours in My Profile", source: "self", dest: "mds" },
+      { id: "lead_service_project", text: "Lead or organize a service project from planning through execution", source: "self", dest: "forms" },
+      { id: "sustained_service", text: "Sustain a service commitment with one organization — 4+ visits over 2+ months", source: "self", dest: "forms" },
+      { id: "recruit_volunteers", text: "Recruit and lead a team of 5+ volunteers for a service event", source: "self", dest: "forms" },
+      { id: "service_hours_15", text: "Log 15+ service hours in My Profile", source: "self", dest: "forms" },
       { id: "service_chairman", text: "Serve as chapter Service Chairman", source: "auto", rule: roleIn(["Service Chairman"]), dest: "mds" },
     ],
   },
@@ -192,9 +196,9 @@ export const BADGES = [
       ],
     },
     actions: [
-      { id: "lead_post_program", text: "Lead a chapter or community service initiative afterward", source: "self", dest: "vpmx" },
-      { id: "service_reflection", text: "Submit a reflection on your experience", source: "self", dest: "mds" },
-      { id: "community_partnership", text: "Establish an ongoing chapter partnership with a community organization", source: "self", dest: "vpmx" },
+      { id: "lead_post_program", text: "Lead a chapter or community service initiative afterward", source: "self", dest: "plaid" },
+      { id: "service_reflection", text: "Submit a reflection on your experience", source: "self", dest: "plaid" },
+      { id: "community_partnership", text: "Establish an ongoing chapter partnership with a community organization", source: "self", dest: "plaid" },
     ],
   },
 
@@ -204,19 +208,19 @@ export const BADGES = [
     actions: [
       { id: "lms_2", text: "Complete 2 LMS modules", source: "auto", rule: { type: "lms", min: 2 }, dest: "lms" },
       { id: "cc_1", text: "Complete 1 Courage & Culture program (HQ or peer-led)", source: "auto", rule: attended(PROGRAMS.courageAndCulture, 1), selfAlso: true, dest: "cc" },
-      { id: "leadership_assessment", text: "Complete a personal strengths or leadership style assessment", source: "self", dest: "lms" },
-      { id: "campus_org", text: "Participate in a campus organization outside of Delta Sig", source: "self", dest: "campus" },
+      { id: "leadership_assessment", text: "Complete a personal strengths or leadership style assessment", source: "self", dest: "forms" },
+      { id: "campus_org", text: "Participate in a campus organization outside of Delta Sig", source: "self", dest: "forms" },
     ],
   },
   {
     id: "edu-2", pillar: "education", level: 2, name: "Active Learner", xp: 250, need: 3, dest: "lms",
     actions: [
       { id: "cc_3", text: "Complete 3+ Courage & Culture programs (HQ or peer-led)", source: "auto", rule: attended(PROGRAMS.courageAndCulture, 3), selfAlso: true, dest: "cc" },
-      { id: "facilitate_education", text: "Lead or facilitate an educational session for your chapter", source: "self", dest: "vpmx" },
-      { id: "peer_tutor", text: "Serve as a peer tutor, study group leader or academic mentor", source: "self", dest: "campus" },
-      { id: "campus_leadership", text: "Hold a leadership position in a campus organization", source: "self", dest: "campus" },
-      { id: "coop", text: "Complete a co-op or professional field experience", source: "self", dest: "mds" },
-      { id: "facilitate_peer_cc", text: "Facilitate a peer-led Courage & Culture workshop", source: "self", dest: "cc" },
+      { id: "facilitate_education", text: "Lead or facilitate an educational session for your chapter", source: "self", dest: "forms" },
+      { id: "peer_tutor", text: "Serve as a peer tutor, study group leader or academic mentor", source: "self", dest: "forms" },
+      { id: "campus_leadership", text: "Hold a leadership position in a campus organization", source: "self", dest: "forms" },
+      { id: "coop", text: "Complete a co-op or professional field experience", source: "self", dest: "forms" },
+      { id: "facilitate_peer_cc", text: "Facilitate a peer-led Courage & Culture workshop", source: "self", dest: "forms" },
     ],
   },
   {
@@ -229,9 +233,9 @@ export const BADGES = [
       ],
     },
     actions: [
-      { id: "leadership_action_plan", text: "Complete your leadership action plan", source: "self", dest: "mds" },
-      { id: "facilitate_leadership_workshop", text: "Facilitate a chapter workshop on a leadership topic", source: "self", dest: "vpmx" },
-      { id: "li_reflection", text: "Complete a reflection on your experience", source: "self", dest: "mds" },
+      { id: "leadership_action_plan", text: "Complete your leadership action plan", source: "self", dest: "plaid" },
+      { id: "facilitate_leadership_workshop", text: "Facilitate a chapter workshop on a leadership topic", source: "self", dest: "plaid" },
+      { id: "li_reflection", text: "Complete a reflection on your experience", source: "self", dest: "plaid" },
     ],
   },
 ];
