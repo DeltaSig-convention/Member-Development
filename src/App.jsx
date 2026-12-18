@@ -3,12 +3,14 @@ import {
   Briefcase, Handshake, BookOpen, Users, CheckCircle2, Shield, Star, Check, Award, Lock, Gift, ShoppingBag, X, Zap,
   Target, Crown, Medal, Circle, Heart, ChevronDown, ChevronUp, Sparkles, Map as MapIcon, ExternalLink, UserCog, Trophy,
   ArrowUpRight, ArrowDownRight, Minus, Home, Bell, ChevronLeft, Sun, Moon, TrendingUp, Calendar, Gem, Database, FileText,
-  Clock, Info, SlidersHorizontal, Tag,
+  Clock, Info, SlidersHorizontal, Tag, QrCode, Pin, Camera,
 } from "lucide-react";
 import { BRAND, PILLARS, DEST, REWARDS, FEATURED, CHALLENGES, ANNOUNCEMENTS, REWARD_DROPS, REWARD_FULFILLMENT, DROP_EARLY_ACCESS, TIER_PERKS, TIERS, BADGES as BADGE_CONFIG } from "./config/program.js";
 import { buildMemberSummary } from "./lib/engine.js";
 import { SOURCES, getRawMember, getChapterRoster, readUrlState, writeUrlState } from "./lib/loadMember.js";
 import DEMO_CHAPTER, { RARITY_PREVIEW } from "./data/demo-chapter.js";
+import DEMO_CHAPTERS from "./data/demo-chapters.js";
+import { makeQR } from "./lib/qr.js";
 import Admin from "./Admin.jsx";
 
 /* HQ-managed content. The HQ admin page edits it; in this test site edits are
@@ -18,6 +20,12 @@ const SAMPLE_REQUESTS = [
   { id: "req-sample-1", member: "Jordan Rivera (demo)", chapter: "Delta Delta", reward: "Pyramid pin set (all four pillars)", points: 600, date: "2026-11-30", status: "Completed" },
   { id: "req-sample-2", member: "Jordan Rivera (demo)", chapter: "Delta Delta", reward: "Personal introduction to an alumnus at your target company", points: 800, date: "2026-12-08", status: "Requested" },
 ];
+/* Member profile extras (photo, pinned badges). Test site: kept in this browser.
+   Production: photo from the Salesforce Contact, pins on a Contact field. */
+const PROFILE_KEY = "dsp-member-profile-v1";
+const loadProfiles = () => {
+  try { return JSON.parse(window.localStorage.getItem(PROFILE_KEY) || "{}") || {}; } catch { return {}; }
+};
 const defaultContent = () => ({ featured: FEATURED, challenges: CHALLENGES, announcements: ANNOUNCEMENTS, rewards: REWARDS, requests: SAMPLE_REQUESTS });
 const loadContent = () => {
   try {
@@ -68,6 +76,9 @@ export default function App() {
   const [showRewards, setShowRewards] = useState(false);
   const [showBonus, setShowBonus] = useState(false);
   const [selectedBadgeId, setSelectedBadgeId] = useState(null);
+  const [profiles, setProfiles] = useState(loadProfiles);
+  const [showCard, setShowCard] = useState(false);
+  useEffect(() => { try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles)); } catch { /* storage full or blocked */ } }, [profiles]);
   // Only re-render when crossing the desktop/mobile breakpoint, not on every resize
   // (mobile browsers fire resize while scrolling, which would replay animations).
   const [desk, setDesk] = useState(typeof window !== "undefined" ? window.innerWidth >= 768 : true);
@@ -105,6 +116,35 @@ export default function App() {
   const latestBadge = [...earned].sort((a, b) => b.earnedDate - a.earnedDate)[0];
   const selectedBadge = selectedBadgeId ? badgeById[selectedBadgeId] : null;
   const isReal = m.source !== "demo";
+  const profile = profiles[m.member.id] || {};
+  const setProfile = (patch) => setProfiles((all) => ({ ...all, [m.member.id]: { ...(all[m.member.id] || {}), ...patch } }));
+  const photo = profile.photo || m.member.photoUrl || null;
+  // Showcase: up to 3 earned badges the member pins. Until he picks, show his highest-level ones.
+  const autoPins = [...earned].sort((a, b) => b.level - a.level || b.earnedDate - a.earnedDate).slice(0, 3).map((b) => b.id);
+  const pins = (profile.pins || autoPins).filter((id) => badgeById[id]?.status === "earned").slice(0, 3);
+  const togglePin = (id) => setProfile({ pins: pins.includes(id) ? pins.filter((x) => x !== id) : [...(pins.length >= 3 ? pins.slice(1) : pins), id] });
+  const pickPhoto = () => {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = "image/*";
+    input.onchange = () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const s = Math.min(img.width, img.height), c = document.createElement("canvas");
+          c.width = c.height = 192;
+          c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 192, 192);
+          setProfile({ photo: c.toDataURL("image/jpeg", 0.85) });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    };
+    input.click();
+  };
+  const cardUrl = `https://deltasig-convention.github.io/Member-Development/?member=${encodeURIComponent(memberKey)}`;
 
   /* ── small components ── */
   const TierPill = useMemo(() => ({ tierKey }) => {
@@ -299,6 +339,39 @@ export default function App() {
     );
   };
 
+  /* My Delta Sig card: QR code for Convention check-in and sharing a profile. */
+  const MyCard = () => {
+    const q = makeQR(cardUrl), n = q.length, pad = 2;
+    let d = "";
+    q.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + pad} ${y + pad}h1v1h-1z`; }));
+    return (
+      <div onClick={() => setShowCard(false)} style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.6)", padding: 20 }}>
+        <div onClick={(ev) => ev.stopPropagation()} style={{ width: "100%", maxWidth: 340, borderRadius: 16, overflow: "hidden", background: T.card, animation: "slideUp 0.25s ease" }}>
+          <div style={{ background: `linear-gradient(160deg, ${BRAND.sphinx}, ${BRAND.nile})`, padding: "18px 20px 16px", display: "flex", gap: 14, alignItems: "center", position: "relative" }}>
+            {heroShield(64, "card-clip", false)}
+            <div style={{ minWidth: 0 }}>
+              <p style={h({ fontSize: 10, color: BRAND.gold, letterSpacing: "0.08em" })}>MY DELTA SIG</p>
+              <p style={hB({ fontSize: 17, color: "#fff", lineHeight: 1.2 })}>{m.member.firstName} {m.member.lastName}</p>
+              <p style={bd({ fontSize: 11, color: "rgba(255,255,255,0.75)" })}>{[m.member.chapter, m.tier.label].filter(Boolean).join(" ▴ ")}</p>
+            </div>
+            <button onClick={() => setShowCard(false)} aria-label="Close" style={{ position: "absolute", top: 10, right: 10, background: "none", border: "none", cursor: "pointer", padding: 4 }}><X size={16} color="rgba(255,255,255,0.7)" /></button>
+          </div>
+          <div style={{ padding: "18px 20px 20px", textAlign: "center" }}>
+            <div style={{ display: "inline-block", background: "#fff", borderRadius: 10, padding: 8 }}>
+              <svg width="208" height="208" viewBox={`0 0 ${n + pad * 2} ${n + pad * 2}`} shapeRendering="crispEdges" role="img" aria-label="Profile QR code"><rect width="100%" height="100%" fill="#fff" /><path d={d} fill="#000" /></svg>
+            </div>
+            <div style={{ display: "flex", justifyContent: "center", gap: 6, margin: "12px 0 8px", flexWrap: "wrap" }}>
+              {pins.map((id) => { const b = badgeById[id], p = PILLAR[b.pillar]; return <BadgeShape key={id} level={b.level} color={p.color} earned size={22} />; })}
+              <span style={h({ fontSize: 12, color: T.text, alignSelf: "center", marginLeft: 4 })}>{m.xp.lifetime.toLocaleString()} XP</span>
+            </div>
+            <p style={bd({ fontSize: 11, color: T.textSec, lineHeight: 1.5 })}>Scan at Convention check-in or to share your profile with a brother.</p>
+            <p style={bd({ fontSize: 10, color: T.textMuted, marginTop: 6 })}>Test site: links to this dashboard. Production links to your MyDeltaSig profile.</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const Rewards = () => (
     <div onClick={() => { setShowRewards(false); setPickedReward(null); }} style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.5)" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 440, maxHeight: "80vh", background: T.card, borderRadius: 16, padding: "24px 20px 28px", overflowY: "auto", margin: 16 }}>
@@ -366,27 +439,41 @@ export default function App() {
     );
   };
 
-  /* Who you are + where you stand: tier ring around the avatar, points, program-year cap. */
+  /* Hero shield: the badge diamond outline as a frame. The outline fills with tier progress;
+     the photo (or initials) sits inside. */
+  const SHIELD_OUTER = "M48 4 L86 22 V50 C86 70 69 84 48 93 C27 84 10 70 10 50 V22 Z";
+  const SHIELD_INNER = "M48 14 L77 28 V50 C77 65 64 76 48 83 C32 76 19 65 19 50 V28 Z";
+  const heroShield = (size, clipId, editable) => (
+    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      <svg width={size} height={size} viewBox="0 0 96 96" style={{ display: "block" }}>
+        <defs><clipPath id={clipId}><path d={SHIELD_INNER} /></clipPath></defs>
+        <path d={SHIELD_OUTER} fill="none" stroke={T.borderLight} strokeWidth="5" strokeLinejoin="round" />
+        <path d={SHIELD_OUTER} fill="none" stroke={m.tier.color} strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - m.tier.progress)} />
+        <path d={SHIELD_INNER} fill={T.surface} stroke={`${m.tier.color}55`} strokeWidth="1" />
+        {photo
+          ? <image href={photo} x="19" y="14" width="58" height="69" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
+          : <text x="48" y="54" textAnchor="middle" dominantBaseline="middle" style={hB({ fontSize: 20, fill: T.textSec })}>{m.member.initials}</text>}
+      </svg>
+      {editable && (
+        <button onClick={pickPhoto} title={photo ? "Change photo" : "Add a photo"} aria-label="Change photo" style={{ position: "absolute", right: size * 0.06, bottom: size * 0.08, width: 26, height: 26, borderRadius: "50%", border: `2px solid ${T.card}`, background: BRAND.nile, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}><Camera size={12} color="#fff" /></button>
+      )}
+    </div>
+  );
+
+  /* Who you are + where you stand: hero shield, showcase badges, points, program-year cap. */
   const StatusBand = () => {
     const r = 40, circ = 2 * Math.PI * r;
     return (
-      <div style={{ ...card, padding: desk ? "20px 24px" : "18px", display: "flex", flexDirection: desk ? "row" : "column", alignItems: desk ? "center" : "stretch", gap: desk ? 28 : 16 }}>
+      <div style={{ ...card, padding: desk ? "20px 24px" : "18px", display: "flex", flexDirection: desk ? "row" : "column", flexWrap: desk ? "wrap" : "nowrap", alignItems: desk ? "center" : "stretch", gap: desk ? 28 : 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }}>
-          <div style={{ position: "relative", width: 96, height: 96, flexShrink: 0 }}>
-            <svg width="96" height="96" viewBox="0 0 96 96" style={{ position: "absolute", inset: 0 }}>
-              <circle cx="48" cy="48" r={r} fill="none" stroke={T.borderLight} strokeWidth="5" />
-              <circle cx="48" cy="48" r={r} fill="none" stroke={m.tier.color} strokeWidth="5" strokeDasharray={circ} strokeDashoffset={circ * (1 - m.tier.progress)} strokeLinecap="round" style={{ transform: "rotate(-90deg)", transformOrigin: "center" }} />
-            </svg>
-            <div style={{ position: "absolute", inset: 14, borderRadius: "50%", background: T.surface, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <span style={hB({ fontSize: 22, color: T.textSec })}>{m.member.initials}</span>
-            </div>
-          </div>
+          {heroShield(96, "hero-clip", true)}
           <div style={{ minWidth: 0 }}>
             <p style={hB({ fontSize: 20, color: T.text })}>{m.member.firstName} {m.member.lastName}</p>
             <p style={bd({ fontSize: 12, color: T.textSec, marginBottom: 8 })}>{[m.member.chapter, m.member.school, m.member.classYear ? `Class of ${m.member.classYear}` : m.member.status].filter(Boolean).join(" ▴ ")}</p>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <TierPill tierKey={m.tier.key} />
               <span style={bd({ fontSize: 12, color: T.textSec })}>{earned.length} badge{earned.length === 1 ? "" : "s"}{latestBadge ? ` · latest ${latestBadge.name}` : ""}</span>
+              <button onClick={() => setShowCard(true)} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 10, border: `1px solid ${T.border}`, background: "transparent", cursor: "pointer", ...h({ fontSize: 11, color: BRAND.nileLight }) }}><QrCode size={11} /> My card</button>
             </div>
           </div>
         </div>
@@ -410,6 +497,16 @@ export default function App() {
               <div style={{ marginTop: 7 }}><Bar pct={m.xp.programYearEarned / m.xp.annualCap} color={BRAND.nileLight} /></div>
             </div>
           )}
+        </div>
+        <div style={{ flexBasis: "100%", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${T.borderLight}`, paddingTop: 12, marginTop: desk ? -8 : 0 }}>
+          <span style={h({ fontSize: 10, color: T.textMuted, letterSpacing: "0.06em", marginRight: 2 })}>SHOWCASE</span>
+          {pins.length === 0 && <span style={bd({ fontSize: 11, color: T.textMuted })}>Earn a badge to show it off here.</span>}
+          {pins.map((id) => { const b = badgeById[id], p = PILLAR[b.pillar]; return (
+            <button key={id} onClick={() => { setSelectedBadgeId(id); setTab("badges"); }} title={`${b.name} · ${p.label} Level ${b.level}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px 3px 3px", borderRadius: 14, border: `1px solid ${p.color}40`, background: `${p.color}14`, cursor: "pointer" }}>
+              <BadgeShape level={b.level} color={p.color} earned size={20} /><span style={h({ fontSize: 11, color: T.text })}>{b.name}</span>
+            </button>
+          ); })}
+          {earned.length > 0 && !profile.pins && <span style={bd({ fontSize: 10, color: T.textMuted })}>Pin your favorites from any earned badge.</span>}
         </div>
       </div>
     );
@@ -711,6 +808,11 @@ export default function App() {
           <p style={h({ fontSize: 13, color: p.color, marginBottom: 6 })}>{p.label} ▴ Level {b.level} ▴ {b.xp} XP</p>
           <Rarity id={b.id} />
           {e && <p style={bB({ fontSize: 13, color: BRAND.nileLight, marginTop: 10 })}>Earned {fmtDate(b.earnedDate)} ✓</p>}
+          {e && (
+            <button onClick={() => togglePin(b.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10, padding: "6px 14px", borderRadius: 16, cursor: "pointer", border: `1px solid ${pins.includes(b.id) ? BRAND.gold : T.border}`, background: pins.includes(b.id) ? `${BRAND.gold}1f` : "transparent", ...h({ fontSize: 12, color: pins.includes(b.id) ? BRAND.gold : T.textSec }) }}>
+              <Pin size={12} /> {pins.includes(b.id) ? "Pinned to your profile · Unpin" : pins.length >= 3 ? `Pin to profile (replaces ${badgeById[pins[0]].name})` : "Pin to your profile"}
+            </button>
+          )}
           {b.status === "qualified" && <p style={bd({ fontSize: 12, color: BRAND.gold, marginTop: 10 })}>Requirements met — unlocks when Level {b.level - 1} is earned</p>}
           {!e && b.status !== "qualified" && (
             <div style={{ maxWidth: 220, margin: "14px auto 0" }}><Bar pct={b.progress} color={p.color} /><p style={bd({ fontSize: 11, color: T.textMuted, marginTop: 4 })}>{b.stepsDone} of {b.steps} steps complete</p></div>
@@ -793,6 +895,46 @@ export default function App() {
     );
   };
 
+  /* ── nationwide chapter standings ──
+     Ranked by average XP per member so chapter size doesn't decide it. */
+  const Nationwide = () => {
+    const mine = chapter
+      ? (() => {
+          const xs = chapter.list;
+          return { id: "mine", name: chapter.name, members: xs.length, avgXp: Math.round(xs.reduce((a, x) => a + x.xp.lifetime, 0) / xs.length), badgeRate: xs.filter((x) => x.badges.some((b) => b.status === "earned")).length / xs.length, real: true };
+        })()
+      : { ...(DEMO_CHAPTERS.find((c) => c.name === m.member.chapter) || { members: 30, avgXp: 450, badgeRate: 0.4 }), id: "mine", name: m.member.chapter || "Your chapter" };
+    const rows = [...DEMO_CHAPTERS.filter((c) => c.name !== mine.name), { ...mine, isYours: true }].sort((a, b) => b.avgXp - a.avgXp);
+    const rank = rows.findIndex((r) => r.isYours) + 1;
+    const top = rows[0];
+    return (
+      <>
+        <div style={{ ...card, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center" }}><Info size={14} color={T.textMuted} /><p style={bd({ fontSize: 11, color: T.textMuted })}>Ranked by average XP per member, so a small chapter can beat a big one. {mine.real ? `${mine.name} is real Salesforce data; other chapters are sample numbers` : "Sample numbers"} until Lifetime XP is stored in Salesforce.</p></div>
+        <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+          {[["Your chapter", `#${rank}`, `of ${rows.length}`, BRAND.nileLight], ["Avg XP / member", mine.avgXp.toLocaleString(), mine.name, T.text], ["Gap to #1", rank === 1 ? "—" : (top.avgXp - mine.avgXp).toLocaleString(), rank === 1 ? "You're on top" : `XP behind ${top.name}`, BRAND.gold]].map(([l, v, s2, c]) => (
+            <div key={l} style={{ ...card, flex: 1, padding: 12, textAlign: "center" }}><p style={bd({ fontSize: 11, color: T.textMuted })}>{l}</p><p style={hB({ fontSize: 19, color: c })}>{v}</p><p style={bd({ fontSize: 10, color: T.textMuted })}>{s2}</p></div>
+          ))}
+        </div>
+        <div style={{ ...card, padding: "4px 16px" }}>
+          {rows.map((r, i) => (
+            <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: r.isYours ? "11px 16px" : "11px 0", margin: r.isYours ? "0 -16px" : 0, background: r.isYours ? `${BRAND.nile}18` : "transparent", borderTop: i ? `1px solid ${T.borderLight}` : "none" }}>
+              <span style={hB({ fontSize: 13, color: i < 3 ? BRAND.gold : T.textMuted, width: 22, textAlign: "center" })}>{i + 1}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={h({ fontSize: 12, color: T.text })}>{r.name}{r.isYours && <span style={bB({ fontSize: 9, color: BRAND.nileLight, marginLeft: 6 })}>YOUR CHAPTER</span>}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3 }}>
+                  <div style={{ width: 80 }}><Bar pct={r.badgeRate} color={BRAND.nileLight} height={3} /></div>
+                  <span style={bd({ fontSize: 10, color: T.textMuted })}>{Math.round(r.badgeRate * 100)}% have a badge · {r.members} members</span>
+                </div>
+              </div>
+              <div style={{ textAlign: "right" }}><p style={hB({ fontSize: 13, color: T.text })}>{r.avgXp.toLocaleString()}</p><p style={bd({ fontSize: 9, color: T.textMuted })}>avg XP</p></div>
+              <span style={{ width: 14 }}>{r.real ? null : r.trend === "up" ? <ArrowUpRight size={12} color={BRAND.nileLight} /> : r.trend === "down" ? <ArrowDownRight size={12} color="#d0605a" /> : <Minus size={12} color={T.textMuted} />}</span>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  };
+
   /* ── leaderboard ── */
   const Leaderboard = () => {
     const view = rankView, setView = setRankView;
@@ -807,9 +949,9 @@ export default function App() {
       <div style={{ padding: "20px 20px 100px", maxWidth: desk ? 720 : 560, margin: "0 auto" }}>
         <p style={hB({ fontSize: 22, color: T.text, marginBottom: 14 })}>Rankings</p>
         <div style={{ display: "flex", borderBottom: `1px solid ${T.border}`, marginBottom: 16 }}>
-          {[["chapter", "Chapter"], ["friends", "Friends"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ ...h({ fontSize: 13 }), padding: "10px 18px", border: "none", cursor: "pointer", background: "transparent", color: view === k ? BRAND.nileLight : T.textMuted, borderBottom: view === k ? `2px solid ${BRAND.nileLight}` : "2px solid transparent", marginBottom: -1 }}>{l}</button>)}
+          {[["chapter", "Chapter"], ["nation", "Nationwide"], ["friends", "Friends"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ ...h({ fontSize: 13 }), padding: "10px 18px", border: "none", cursor: "pointer", background: "transparent", color: view === k ? BRAND.nileLight : T.textMuted, borderBottom: view === k ? `2px solid ${BRAND.nileLight}` : "2px solid transparent", marginBottom: -1 }}>{l}</button>)}
         </div>
-        {view === "chapter" ? (
+        {view === "nation" ? Nationwide() : view === "chapter" ? (
           <>
             <div style={{ ...card, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center" }}><Info size={14} color={T.textMuted} /><p style={bd({ fontSize: 11, color: T.textMuted })}>{real ? `All ${roster.length} current ${chapter.name} members from Salesforce, scored with the same rules. Badges stay low until the self-report forms launch.` : "Sample chapter roster with your real totals. The live roster connects once Lifetime XP is stored in Salesforce."}</p></div>
             <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
@@ -832,7 +974,7 @@ export default function App() {
         ) : (
           <div style={{ ...card, textAlign: "center", padding: "36px 24px" }}>
             <Users size={28} color={T.textMuted} style={{ marginBottom: 10 }} />
-            <p style={hB({ fontSize: 15, color: T.text, marginBottom: 6 })}>Friends arrive in Phase 2</p>
+            <p style={hB({ fontSize: 15, color: T.text, marginBottom: 6 })}>Friends arrive after launch</p>
             <p style={bd({ fontSize: 12, color: T.textSec, lineHeight: 1.5, maxWidth: 360, margin: "0 auto" }) }>Connect with brothers you meet at Convention, Career Accelerator and Leadership Institute, then see how you stack up across chapters.</p>
           </div>
         )}
@@ -882,6 +1024,7 @@ export default function App() {
     <div style={{ minHeight: "100vh", background: T.bg, color: T.text }}>
       {celebration && Celebration()}
       {showRewards && Rewards()}
+      {showCard && MyCard()}
       <header style={{ background: BRAND.sphinx, padding: "0 20px", display: "flex", justifyContent: "space-between", alignItems: "center", height: 52, position: desk ? "fixed" : "sticky", top: 0, left: 0, right: 0, zIndex: 45 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           <Shield size={18} color={BRAND.gold} />

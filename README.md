@@ -56,6 +56,13 @@ Every option is saved in the address, so you can share an exact view. For exampl
 
 See `docs/CONTENT_MODEL.md` for what updates itself and what HQ schedules.
 
+### Profile features (added Dec 18, 2026)
+
+- **Hero shield:** the profile photo sits inside a shield built from the badge diamond outline; the outline fills with tier progress. The camera button uploads a photo (test site: saved in this browser; production: the Salesforce Contact photo).
+- **Showcase:** members pin up to 3 earned badges (Pin button on any earned badge). Until a member picks, his highest-level badges show.
+- **My card:** a "My Delta Sig" card with a QR code for Convention check-in and sharing a profile. The QR encoder is `src/lib/qr.js` (no dependency).
+- **Nationwide rankings:** chapters ranked by average XP per member. Other chapters are sample numbers (`src/data/demo-chapters.js`) until Lifetime XP is stored in Salesforce; Beta Mu uses its real roster.
+
 ### HQ admin page (mockup)
 
 Click **Open HQ admin** in the Testing panel, or add `?admin=1` to the address. Staff can:
